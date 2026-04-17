@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="生活记录" />
+  <title>生活记录 PWA</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root{
+      --bg:#f3f4f6;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;
+      --primary:#111827;--accent:#f9fafb;
+      --rose:#fb7185;--blue:#60a5fa;--pink:#f9a8d4;--gray:#9ca3af;--emerald:#34d399;
+      --shadow:0 12px 28px rgba(15,23,42,.08);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text)}
+    .app{max-width:980px;margin:0 auto;padding:16px 16px 90px}
+    .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+    .title{font-size:28px;font-weight:800;margin:0}
+    .sub{color:var(--muted);font-size:13px;margin-top:2px}
+    .date-pill{background:#fff;border:1px solid var(--line);padding:10px 12px;border-radius:16px;text-align:right;box-shadow:var(--shadow)}
+    .date-pill .d{font-weight:700}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;box-shadow:var(--shadow)}
+    .card h3{margin:0 0 12px;font-size:18px}
+    .grid{display:grid;gap:16px}
+    .home-grid{grid-template-columns:320px 1fr}
+    .tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:8px;z-index:10}
+    .tab{border:0;background:transparent;padding:10px 6px;border-radius:16px;font-size:13px;color:var(--muted)}
+    .tab.active{background:#111827;color:#fff}
+    .page{display:none}
+    .page.active{display:block}
+    .row{display:flex;gap:10px;align-items:center}
+    .space{justify-content:space-between}
+    .btn{border:0;background:#111827;color:#fff;padding:12px 14px;border-radius:16px;font-weight:700;cursor:pointer}
+    .btn.secondary{background:#eef2ff;color:#111827}
+    .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--text)}
+    .btn.small{padding:8px 10px;border-radius:12px;font-size:12px}
+    input, textarea, select{width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#fff;font:inherit}
+    textarea{min-height:100px;resize:vertical}
+    .muted{color:var(--muted)}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:#fff}
+    .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+    .wk{font-size:12px;color:var(--muted);text-align:center}
+    .day{min-height:92px;border:1px solid var(--line);background:#fff;border-radius:18px;padding:8px;cursor:pointer}
+    .day.selected{background:#111827;color:#fff;border-color:#111827}
+    .day.other{opacity:.45}
+    .day-head{display:flex;justify-content:space-between;align-items:flex-start}
+    .dot{width:8px;height:8px;border-radius:50%;background:#111827;margin-top:4px}
+    .selected .dot{background:#fff}
+    .tiny{font-size:10px;line-height:1.3}
+    .festival{color:#e11d48;font-weight:700}
+    .selected .festival{color:#fde68a}
+    .list{display:grid;gap:10px}
+    .todo{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);background:#fff;border-radius:18px;padding:12px}
+    .todo-left{display:flex;gap:12px}
+    .todo input[type=checkbox]{width:18px;height:18px;accent-color:#111827}
+    .done{text-decoration:line-through;color:#9ca3af}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .stat{padding:16px;border-radius:22px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow)}
+    .stat .v{font-size:28px;font-weight:800;margin-top:6px}
+    .finance-day .income{color:#2563eb}
+    .finance-day .expense{color:#dc2626}
+    .diary-cell.good{background:#ffe4e6;border-color:#fecdd3}
+    .diary-cell.calm{background:#e0f2fe;border-color:#bae6fd}
+    .diary-cell.full{background:#ffedd5;border-color:#fed7aa}
+    .diary-cell.low{background:#e5e7eb;border-color:#d1d5db}
+    .heat-wrap{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+    .heat{height:46px;border-radius:14px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;background:#fff;color:#6b7280;cursor:pointer}
+    .heat.active{color:#fff}
+    .dur{font-size:8px;opacity:.95;margin-top:2px}
+    .widget-preview{max-width:330px;margin:0 auto;padding:16px;border-radius:30px;background:linear-gradient(135deg,#fff,#f8fafc);border:1px solid rgba(255,255,255,.8);box-shadow:0 14px 36px rgba(15,23,42,.1)}
+    .widget-item{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:18px;border:1px solid #f1f5f9;background:rgba(255,255,255,.92);margin-bottom:8px}
+    .datebox{min-width:58px;background:#f3f4f6;border-radius:12px;padding:6px 4px;text-align:center}
+    .seg{display:flex;gap:10px}
+    .seg .btn.active{background:#111827;color:#fff}
+    .capsule-locked{color:#6b7280}
+    .install-bar{position:sticky;top:0;z-index:8;margin-bottom:14px}
+    .install-card{display:none;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:18px;background:#111827;color:#fff;box-shadow:var(--shadow)}
+    .install-card.show{display:flex}
+    .note{font-size:12px;color:#6b7280}
+    .inline{display:flex;gap:10px}
+    .inline > *{flex:1}
+    @media (max-width:900px){.home-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.calendar .day{min-height:86px}}
+    @media (max-width:640px){.app{padding:12px 12px 96px}.title{font-size:24px}.calendar{gap:6px}.day{padding:6px;min-height:82px}.tabs{padding:6px}.tab{font-size:12px}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app"></div>
+  <script>
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+
+    const state = {
+      selectedDate: formatDate(today),
+      viewYear: currentYear,
+      viewMonth: currentMonth,
+      currentPage: 'home',
+      diaryPanel: 'diary',
+      widgetHabitId: 1,
+      installPrompt: null,
+      data: loadData()
+    };
+
+    const SOLAR_TERMS = {
+      2026: {
+        '2026-01-05':'小寒','2026-01-20':'大寒','2026-02-04':'立春','2026-02-18':'雨水',
+        '2026-03-05':'惊蛰','2026-03-20':'春分','2026-04-05':'清明','2026-04-20':'谷雨',
+        '2026-05-05':'立夏','2026-05-21':'小满','2026-06-05':'芒种','2026-06-21':'夏至',
+        '2026-07-07':'小暑','2026-07-23':'大暑','2026-08-07':'立秋','2026-08-23':'处暑',
+        '2026-09-07':'白露','2026-09-23':'秋分','2026-10-08':'寒露','2026-10-23':'霜降',
+        '2026-11-07':'立冬','2026-11-22':'小雪','2026-12-07':'大雪','2026-12-22':'冬至'
+      }
+    };
+    const HOLIDAYS = {
+      2026: {
+        '2026-01-01':'元旦','2026-02-17':'春节','2026-04-05':'清明节',
+        '2026-05-01':'劳动节','2026-06-19':'端午节','2026-09-25':'中秋节','2026-10-01':'国庆节'
+      }
+    };
+    const moodMeta = {
+      '开心': { cls:'good', color:'#ef4444', emoji:'❤️' },
+      '充实': { cls:'full', color:'#f97316', emoji:'⚡' },
+      '平静': { cls:'calm', color:'#0ea5e9', emoji:'🙂' },
+      '平稳': { cls:'calm', color:'#14b8a6', emoji:'😌' },
+      '疲惫': { cls:'full', color:'#f59e0b', emoji:'😴' },
+      '低落': { cls:'low', color:'#9ca3af', emoji:'☁️' },
+      '即时': { cls:'calm', color:'#8b5cf6', emoji:'✨' }
+    };
+
+    function formatDate(d){
+      const y = d.getFullYear();
+      const m = String(d.getMonth()+1).padStart(2,'0');
+      const day = String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${day}`;
+    }
+    function weekdayLabel(dateStr){
+      const d = new Date(dateStr+'T00:00:00');
+      return ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()];
+    }
+    function shortWeekday(dateStr){ return weekdayLabel(dateStr).replace('星期','周'); }
+    function lunarLabel(dateStr){
+      try{
+        const d = new Date(dateStr+'T00:00:00');
+        return new Intl.DateTimeFormat('zh-CN-u-ca-chinese',{month:'long',day:'numeric'}).format(d).replace(/\s+/g,'');
+      }catch{return '农历';}
+    }
+    function festivalLabel(dateStr){
+      const year = new Date(dateStr+'T00:00:00').getFullYear();
+      return (HOLIDAYS[year] && HOLIDAYS[year][dateStr]) || (SOLAR_TERMS[year] && SOLAR_TERMS[year][dateStr]) || '';
+    }
+    function getMonthMatrix(y,m){
+      const first = new Date(y,m,1);
+      const start = new Date(y,m,1-first.getDay());
+      return Array.from({length:42}, (_,i)=> {
+        const d = new Date(start); d.setDate(start.getDate()+i); return d;
+      });
+    }
+    function getMonthDays(y,m){
+      const count = new Date(y,m+1,0).getDate();
+      return Array.from({length:count},(_,i)=> new Date(y,m,i+1));
+    }
+    function calculateSleepDuration(sleepTime,wakeTime){
+      if(!sleepTime || !wakeTime) return null;
+      const [sh,sm]=sleepTime.split(':').map(Number);
+      const [wh,wm]=wakeTime.split(':').map(Number);
+      let s=sh*60+sm,w=wh*60+wm;
+      if(w<=s) w += 1440;
+      const t = w-s;
+      return { totalMinutes:t, label:`${Math.floor(t/60)}小时${t%60}分钟` };
+    }
+    function getCurrentTimeString(){
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+    function getDaysUntil(dateStr){
+      const t=new Date(dateStr+'T00:00:00'), n=new Date();
+      t.setHours(0,0,0,0); n.setHours(0,0,0,0);
+      return Math.round((t-n)/86400000);
+    }
+    function storageKey(){ return 'life-record-pwa-v1'; }
+    function loadData(){
+      const saved = localStorage.getItem(storageKey());
+      if(saved) return JSON.parse(saved);
+      const todayStr = formatDate(today);
+      const makeDate = day => formatDate(new Date(currentYear,currentMonth,day));
+      return {
+        todos:[
+          { id:1,title:'晚上打羽毛球',done:false,category:'运动',date:todayStr },
+          { id:2,title:'整理今天的报销票据',done:true,category:'生活',date:todayStr },
+          { id:3,title:'购买日用品',done:false,category:'生活',date:makeDate(12) }
+        ],
+        finance:[
+          { id:1,type:'支出',amount:68,category:'运动',note:'羽毛球场地费',date:todayStr },
+          { id:2,type:'支出',amount:22,category:'餐饮',note:'午饭',date:todayStr },
+          { id:3,type:'收入',amount:800,category:'兼职',note:'稿费',date:makeDate(8) },
+          { id:4,type:'支出',amount:135,category:'购物',note:'超市采购',date:makeDate(12) },
+          { id:5,type:'收入',amount:3000,category:'工资',note:'月度工资',date:makeDate(1) }
+        ],
+        diaries:[
+          { id:1,title:'今天状态还不错',content:'下午把事情推进了一些，晚上准备去打羽毛球。',mood:'平静',weather:'晴',photos:2,date:todayStr,type:'full' },
+          { id:2,title:'周末采购',content:'买了一些日用品和水果，顺便整理了房间。',mood:'充实',weather:'多云',photos:1,date:makeDate(12),type:'full' },
+          { id:3,title:'简单复盘',content:'今天写了两段材料，晚上早点休息。',mood:'平稳',weather:'小雨',photos:0,date:makeDate(12),type:'snippet' }
+        ],
+        capsules:[
+          { id:1,title:'给三个月后的自己',content:'希望那时候已经把手上的材料推进到下一阶段，也记得保持运动。',openDate:`${currentYear}-12-01`,createdDate:todayStr },
+          { id:2,title:'六月再看',content:'别忘了现在为什么开始做这个记录 App。',openDate:`${currentYear}-06-30`,createdDate:todayStr }
+        ],
+        habits:[
+          { id:1,name:'打羽毛球',durationLabel:'2小时',color:'#10b981',records:[1,2,5,8,12,16,21,25].map(makeDate) },
+          { id:2,name:'写日记',durationLabel:'1小时',color:'#ec4899',records:[1,3,4,5,7,9,10,12,14,16].map(makeDate) },
+          { id:3,name:'阅读',durationLabel:'30分钟',color:'#0ea5e9',records:[2,6,11,13,18,20,24,27].map(makeDate) }
+        ],
+        anniversaries:[
+          { id:1,title:'生日',date:`${currentYear}-12-20`,note:'我的生日' },
+          { id:2,title:'论文提交',date:`${currentYear}-09-30`,note:'阶段节点' },
+          { id:3,title:'旅行出发',date:`${currentYear}-08-15`,note:'成都行程' }
+        ],
+        sleepRecords:[
+          { id:1,date:todayStr,sleepTime:'23:30',wakeTime:'07:10' },
+          { id:2,date:makeDate(12),sleepTime:'00:15',wakeTime:'08:05' }
+        ]
+      };
+    }
+    function saveData(){ localStorage.setItem(storageKey(), JSON.stringify(state.data)); }
+    function setPage(p){ state.currentPage = p; render(); }
+    function addTodo(){
+      const input = document.getElementById('newTodo');
+      const title = input.value.trim();
+      if(!title) return;
+      state.data.todos.unshift({id:Date.now(), title, done:false, category:'未分类', date:state.selectedDate});
+      input.value='';
+      saveData(); render();
+    }
+    function toggleTodo(id){
+      state.data.todos = state.data.todos.map(t => t.id===id ? {...t, done:!t.done} : t);
+      saveData(); render();
+    }
+    function addFinance(){
+      const type = document.getElementById('newFinanceType').value;
+      const amount = Number(document.getElementById('newAmount').value);
+      const note = document.getElementById('newFinanceNote').value.trim() || '快速记账';
+      if(!amount) return;
+      state.data.finance.unshift({id:Date.now(),type,amount,category:'其他',note,date:state.selectedDate});
+      document.getElementById('newAmount').value=''; document.getElementById('newFinanceNote').value='';
+      saveData(); render();
+    }
+    function addQuickDiary(){
+      const content = document.getElementById('quickDiaryText').value.trim();
+      if(!content) return;
+      state.data.diaries.unshift({
+        id:Date.now(), title:'随手记', content,
+        mood:document.getElementById('quickDiaryMood').value,
+        weather:document.getElementById('quickDiaryWeather').value,
+        photos:0,date:state.selectedDate,type:'snippet'
+      });
+      document.getElementById('quickDiaryText').value='';
+      saveData(); render();
+    }
+    function addDiary(){
+      const title = document.getElementById('newDiaryTitle').value.trim() || '未命名日记';
+      const content = document.getElementById('newDiaryContent').value.trim();
+      if(!content && !title) return;
+      state.data.diaries.unshift({
+        id:Date.now(), title, content,
+        mood:document.getElementById('newDiaryMood').value,
+        weather:document.getElementById('newDiaryWeather').value,
+        photos:0, date:state.selectedDate, type:'full'
+      });
+      document.getElementById('newDiaryTitle').value=''; document.getElementById('newDiaryContent').value='';
+      saveData(); render();
+    }
+    function addCapsule(){
+      const title = document.getElementById('newCapsuleTitle').value.trim();
+      const content = document.getElementById('newCapsuleContent').value.trim();
+      const openDate = document.getElementById('newCapsuleOpenDate').value;
+      if(!title || !content || !openDate) return;
+      state.data.capsules.unshift({id:Date.now(), title, content, openDate, createdDate:formatDate(today)});
+      document.getElementById('newCapsuleTitle').value=''; document.getElementById('newCapsuleContent').value=''; document.getElementById('newCapsuleOpenDate').value='';
+      saveData(); render();
+    }
+    function addAnniversary(){
+      const title = document.getElementById('newAnniversaryTitle').value.trim();
+      const date = document.getElementById('newAnniversaryDate').value;
+      const note = document.getElementById('newAnniversaryNote').value.trim();
+      if(!title || !date) return;
+      state.data.anniversaries.unshift({id:Date.now(), title, date, note});
+      document.getElementById('newAnniversaryTitle').value=''; document.getElementById('newAnniversaryDate').value=''; document.getElementById('newAnniversaryNote').value='';
+      saveData(); render();
+    }
+    function upsertSleep(field, value){
+      const idx = state.data.sleepRecords.findIndex(r => r.date===state.selectedDate);
+      if(idx >= 0) state.data.sleepRecords[idx][field] = value;
+      else state.data.sleepRecords.unshift({id:Date.now(), date:state.selectedDate, sleepTime: field==='sleepTime'?value:'', wakeTime: field==='wakeTime'?value:''});
+      saveData(); render();
+    }
+    function toggleHabit(id, dateStr){
+      state.data.habits = state.data.habits.map(h => {
+        if(h.id!==id) return h;
+        const has = h.records.includes(dateStr);
+        return {...h, records: has ? h.records.filter(x=>x!==dateStr) : [...h.records,dateStr].sort() };
+      });
+      state.selectedDate = dateStr;
+      saveData(); render();
+    }
+    function setHabitColor(id, color){
+      state.data.habits = state.data.habits.map(h => h.id===id ? {...h, color} : h);
+      saveData(); render();
+    }
+
+    function pageData(){
+      const dayTodos = state.data.todos.filter(t => t.date===state.selectedDate);
+      const dayFinance = state.data.finance.filter(f => f.date===state.selectedDate);
+      const dayDiaries = state.data.diaries.filter(d => d.date===state.selectedDate);
+      const sleepRecord = state.data.sleepRecords.find(s => s.date===state.selectedDate) || null;
+      const sleepDuration = sleepRecord ? calculateSleepDuration(sleepRecord.sleepTime,sleepRecord.wakeTime) : null;
+      const monthFinance = state.data.finance.filter(f => {
+        const d = new Date(f.date+'T00:00:00');
+        return d.getFullYear()===state.viewYear && d.getMonth()===state.viewMonth;
+      });
+      return {
+        dayTodos, dayFinance, dayDiaries, sleepRecord, sleepDuration,
+        monthIncome: monthFinance.filter(x=>x.type==='收入').reduce((s,x)=>s+Number(x.amount),0),
+        monthExpense: monthFinance.filter(x=>x.type==='支出').reduce((s,x)=>s+Number(x.amount),0),
+      };
+    }
+
+    function renderHeader(){
+      return `
+        <div class="topbar">
+          <div>
+            <div class="sub">个人生活记录 PWA</div>
+            <h1 class="title">日历式生活记录</h1>
+          </div>
+          <div class="date-pill">
+            <div class="d">${state.selectedDate}</div>
+            <div class="sub">${weekdayLabel(state.selectedDate)} · ${lunarLabel(state.selectedDate)}</div>
+          </div>
+        </div>
+      `;
+    }
+    function renderInstallBar(){
+      return `
+        <div class="install-bar">
+          <div class="install-card ${state.installPrompt ? 'show' : ''}" id="installCard">
+            <div>
+              <div style="font-weight:700">安装到主屏幕</div>
+              <div style="font-size:12px;color:#d1d5db">安装后可像普通 App 一样从桌面打开。</div>
+            </div>
+            <button class="btn small ghost" style="color:#111827" onclick="installPwa()">安装</button>
+          </div>
+        </div>
+      `;
+    }
+    function renderHeaderCalendar(){
+      const days = getMonthMatrix(state.viewYear, state.viewMonth);
+      const monthLabel = `${state.viewYear}年${state.viewMonth+1}月`;
+      return `
+        <div class="card">
+          <div class="row space" style="margin-bottom:12px">
+            <h3 style="margin:0">日期总览</h3>
+            <div class="row">
+              <button class="btn small ghost" onclick="changeMonth(-1)">‹</button>
+              <span class="badge">${monthLabel}</span>
+              <button class="btn small ghost" onclick="changeMonth(1)">›</button>
+            </div>
+          </div>
+          <div class="calendar">
+            ${['日','一','二','三','四','五','六'].map(d=>`<div class="wk">星期${d}</div>`).join('')}
+            ${days.map(d=>{
+              const ds = formatDate(d);
+              const todoCount = state.data.todos.filter(t=>t.date===ds).length;
+              const other = d.getMonth()!==state.viewMonth ? 'other':'';
+              const selected = ds===state.selectedDate ? 'selected':'';
+              const fest = festivalLabel(ds);
+              return `<button class="day ${other} ${selected}" onclick="selectDate('${ds}')">
+                <div class="day-head"><div style="font-weight:700;font-size:14px">${d.getDate()}</div>${todoCount?'<div class="dot"></div>':''}</div>
+                <div class="tiny" style="margin-top:4px">${lunarLabel(ds)}</div>
+                ${fest ? `<div class="tiny festival" style="margin-top:4px">${fest}</div>` : ''}
+                ${todoCount ? `<div class="tiny" style="margin-top:4px">${todoCount}项待办</div>`:''}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function renderHome(){
+      const {dayTodos, sleepRecord, sleepDuration} = pageData();
+      return `
+        <div class="page ${state.currentPage==='home'?'active':''}">
+          ${renderHeaderCalendar()}
+          <div class="grid home-grid" style="margin-top:16px">
+            <div class="grid">
+              <div class="card">
+                <h3>新增待办</h3>
+                <div class="grid">
+                  <input id="newTodo" placeholder="例如：晚上打羽毛球" />
+                  <button class="btn" onclick="addTodo()">保存到所选日期</button>
+                </div>
+              </div>
+              <div class="card">
+                <h3>睡眠</h3>
+                <div class="inline">
+                  <button class="btn" onclick="upsertSleep('sleepTime', getCurrentTimeString())">记录现在睡觉时间</button>
+                  <button class="btn secondary" onclick="upsertSleep('wakeTime', getCurrentTimeString())">记录现在起床时间</button>
+                </div>
+                <div style="margin-top:12px;padding:12px;border-radius:18px;background:#f9fafb" class="muted">
+                  ${sleepRecord ? `
+                    <div>已记录：${sleepRecord.sleepTime || '--:--'} - ${sleepRecord.wakeTime || '--:--'}</div>
+                    <div style="margin-top:6px;font-weight:700;color:#111827">睡眠时长：${sleepDuration ? sleepDuration.label : '暂无法计算'}</div>
+                  ` : '该日期还没有睡眠记录。'}
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="row space"><h3 style="margin:0">当日待办</h3><span class="badge">完成 ${dayTodos.filter(t=>t.done).length}/${dayTodos.length}</span></div>
+              <div class="list">
+                ${dayTodos.length ? dayTodos.map(t=>`
+                  <div class="todo">
+                    <div class="todo-left">
+                      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo(${t.id})" />
+                      <div>
+                        <div class="${t.done?'done':''}" style="font-weight:700">${t.title}</div>
+                        <div class="tiny muted" style="margin-top:4px">${t.category} · ${t.date} · ${weekdayLabel(t.date)}</div>
+                      </div>
+                    </div>
+                    <span class="badge">${t.done?'已完成':'进行中'}</span>
+                  </div>
+                `).join('') : `<div class="muted">该日期暂无待办。</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function renderHabit(){
+      return `
+        <div class="page ${state.currentPage==='habit'?'active':''}">
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+            ${state.data.habits.map(h=>{
+              const firstWeekday = new Date(state.viewYear,state.viewMonth,1).getDay();
+              return `
+                <div class="card">
+                  <div class="row space"><h3 style="margin:0">${h.name}</h3><span class="badge">已打卡 ${h.records.length} 天</span></div>
+                  <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+                    ${['#10b981','#ec4899','#0ea5e9','#8b5cf6','#f97316','#f43f5e'].map(c=>`
+                      <button class="btn small ghost" style="width:22px;height:22px;padding:0;border-radius:999px;background:${c};border:2px solid ${h.color===c?'#111827':'#fff'}" onclick="setHabitColor(${h.id},'${c}')"></button>
+                    `).join('')}
+                  </div>
+                  <div class="heat-wrap" style="margin-bottom:6px">${['日','一','二','三','四','五','六'].map(d=>`<div class="wk">${d}</div>`).join('')}</div>
+                  <div class="heat-wrap">
+                    ${Array.from({length:firstWeekday},()=>`<div class="heat" style="visibility:hidden"></div>`).join('')}
+                    ${getMonthDays(state.viewYear,state.viewMonth).map(d=>{
+                      const ds=formatDate(d); const active=h.records.includes(ds);
+                      return `<button class="heat ${active?'active':''}" style="${active?`background:${h.color};border-color:${h.color}`:''}" onclick="toggleHabit(${h.id},'${ds}')">
+                        <span>${d.getDate()}</span>${active?`<span class="dur">${h.durationLabel}</span>`:''}
+                      </button>`
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function renderDiary(){
+      const {dayDiaries} = pageData();
+      const integrated = dayDiaries.map((d,i)=>`${i+1}. ${d.title}\n${d.content}`).join('\n\n');
+      return `
+        <div class="page ${state.currentPage==='diary'?'active':''}">
+          <div class="card">
+            <h3>月度日记日历</h3>
+            <div class="calendar">
+              ${['日','一','二','三','四','五','六'].map(d=>`<div class="wk">星期${d}</div>`).join('')}
+              ${getMonthMatrix(state.viewYear,state.viewMonth).map(d=>{
+                const ds=formatDate(d);
+                const items = state.data.diaries.filter(x=>x.date===ds);
+                const mood = items[0] ? (moodMeta[items[0].mood]||moodMeta['平静']) : null;
+                const cls = items.length ? `diary-cell ${mood.cls}` : '';
+                return `<button class="day ${d.getMonth()!==state.viewMonth?'other':''} ${ds===state.selectedDate?'selected':''} ${cls}" onclick="selectDate('${ds}')">
+                  <div class="day-head"><div style="font-weight:700;font-size:14px">${d.getDate()}</div><div>${items[0]?mood.emoji:''}</div></div>
+                  <div class="tiny" style="margin-top:4px">${lunarLabel(ds)}</div>
+                  ${festivalLabel(ds)?`<div class="tiny festival" style="margin-top:4px">${festivalLabel(ds)}</div>`:''}
+                  ${items.length?`<div class="tiny" style="margin-top:4px">日记 ${items.length} 条</div>`:''}
+                </button>`
+              }).join('')}
+            </div>
+          </div>
+          <div class="seg" style="margin:16px 0">
+            <button class="btn ${state.diaryPanel==='diary'?'active':''}" onclick="setDiaryPanel('diary')">日记</button>
+            <button class="btn ghost ${state.diaryPanel==='capsule'?'active':''}" onclick="setDiaryPanel('capsule')">时空胶囊</button>
+          </div>
+          ${state.diaryPanel==='diary' ? `
+            <div class="grid home-grid">
+              <div class="grid">
+                <div class="card">
+                  <h3>随手记</h3>
+                  <div class="grid">
+                    <textarea id="quickDiaryText" placeholder="想到什么就先记下来，一句话也可以。"></textarea>
+                    <div class="inline">
+                      <select id="quickDiaryWeather">${['晴','多云','阴','小雨','大雨','雪'].map(v=>`<option ${v==='晴'?'selected':''}>${v}</option>`).join('')}</select>
+                      <select id="quickDiaryMood">${['开心','平静','充实','疲惫','低落','即时'].map(v=>`<option ${v==='即时'?'selected':''}>${v}</option>`).join('')}</select>
+                    </div>
+                    <button class="btn" onclick="addQuickDiary()">加入当天日记</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <h3>完整日记</h3>
+                  <div class="grid">
+                    <input id="newDiaryTitle" placeholder="标题，例如 今天去打球了" />
+                    <div class="inline">
+                      <select id="newDiaryWeather">${['晴','多云','阴','小雨','大雨','雪'].map(v=>`<option ${v==='晴'?'selected':''}>${v}</option>`).join('')}</select>
+                      <select id="newDiaryMood">${['开心','平静','充实','疲惫','低落'].map(v=>`<option ${v==='平静'?'selected':''}>${v}</option>`).join('')}</select>
+                    </div>
+                    <textarea id="newDiaryContent" placeholder="写下今天发生的事情、心情和感受…"></textarea>
+                    <button class="btn" onclick="addDiary()">保存到所选日期</button>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <h3>当天整合日记</h3>
+                <div style="padding:14px;border-radius:18px;background:#fdf2f8;border:1px solid #fbcfe8;margin-bottom:12px">
+                  <div style="font-size:13px;color:#be185d;margin-bottom:8px">系统会把你当天的随手记和完整日记整合到这里。</div>
+                  <div style="white-space:pre-wrap;font-size:14px;line-height:1.7">${integrated || '该日期还没有日记内容。'}</div>
+                </div>
+                <div class="list">
+                  ${dayDiaries.length ? dayDiaries.map(d=>`
+                    <div class="todo" style="display:block">
+                      <div class="row space" style="margin-bottom:8px">
+                        <div style="font-weight:700">${d.title}</div>
+                        <div class="row" style="flex-wrap:wrap;justify-content:flex-end">
+                          <span class="badge">${d.type==='snippet'?'随手记':'完整日记'}</span>
+                          <span class="badge">${d.weather}</span>
+                          <span class="badge">${d.mood}</span>
+                        </div>
+                      </div>
+                      <div style="font-size:14px;line-height:1.7">${d.content}</div>
+                      <div class="tiny muted" style="margin-top:8px">${d.date} · 照片 ${d.photos} 张</div>
+                    </div>
+                  `).join('') : `<div class="muted">该日期暂无日记。</div>`}
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="grid home-grid">
+              <div class="card">
+                <h3>封存时空胶囊</h3>
+                <div class="grid">
+                  <input id="newCapsuleTitle" placeholder="写给未来的标题" />
+                  <input id="newCapsuleOpenDate" type="date" />
+                  <textarea id="newCapsuleContent" placeholder="写下一些现在想对未来说的话，到未来某天再打开。"></textarea>
+                  <button class="btn" onclick="addCapsule()">封存胶囊</button>
+                </div>
+              </div>
+              <div class="card">
+                <h3>时空胶囊列表</h3>
+                <div class="list">
+                  ${state.data.capsules.sort((a,b)=>new Date(a.openDate)-new Date(b.openDate)).map(c=>{
+                    const open = getDaysUntil(c.openDate)<=0;
+                    return `<div class="todo" style="display:block">
+                      <div class="row space">
+                        <div><div style="font-weight:700">${c.title}</div><div class="tiny muted" style="margin-top:4px">开启日期：${c.openDate} · 创建日期：${c.createdDate}</div></div>
+                        <span class="badge">${open?'已开启':`还有 ${getDaysUntil(c.openDate)} 天`}</span>
+                      </div>
+                      <div style="margin-top:10px" class="${open?'':'capsule-locked'}">${open?c.content:'这封内容还不能打开，等到设定日期再来看。'}</div>
+                    </div>`
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+    function renderAnniversary(){
+      return `
+        <div class="page ${state.currentPage==='anniversary'?'active':''}">
+          <div class="grid home-grid">
+            <div class="card">
+              <h3>新增纪念日</h3>
+              <div class="grid">
+                <input id="newAnniversaryTitle" placeholder="例如：生日 / 旅行出发 / 论文提交" />
+                <input id="newAnniversaryDate" type="date" />
+                <textarea id="newAnniversaryNote" placeholder="备注，例如：希望提前一周开始准备"></textarea>
+                <button class="btn" onclick="addAnniversary()">保存纪念日</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>纪念日与倒计时</h3>
+              <div class="list">
+                ${state.data.anniversaries.slice().sort((a,b)=>getDaysUntil(a.date)-getDaysUntil(b.date)).map(a=>{
+                  const d = getDaysUntil(a.date);
+                  const status = d>0?`还有 ${d} 天`: d===0?'就是今天':`已过去 ${Math.abs(d)} 天`;
+                  return `<div class="todo"><div><div style="font-weight:700">${a.title}</div><div class="tiny muted" style="margin-top:4px">${a.date}</div>${a.note?`<div style="margin-top:8px;font-size:14px">${a.note}</div>`:''}</div><div style="font-weight:800;white-space:nowrap">${status}</div></div>`
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function renderFinance(){
+      const {dayFinance, monthIncome, monthExpense} = pageData();
+      return `
+        <div class="page ${state.currentPage==='finance'?'active':''}">
+          <div class="grid home-grid">
+            <div class="card">
+              <h3>记账</h3>
+              <div class="grid">
+                <select id="newFinanceType"><option>支出</option><option>收入</option></select>
+                <input id="newAmount" type="number" placeholder="金额，例如 35" />
+                <input id="newFinanceNote" placeholder="备注，例如 午饭 / 稿费" />
+                <button class="btn" onclick="addFinance()">保存到所选日期</button>
+              </div>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <h3>月度记账日历</h3>
+                <div class="calendar">
+                  ${['日','一','二','三','四','五','六'].map(d=>`<div class="wk">星期${d}</div>`).join('')}
+                  ${getMonthMatrix(state.viewYear,state.viewMonth).map(d=>{
+                    const ds=formatDate(d);
+                    const items = state.data.finance.filter(f=>f.date===ds);
+                    const income = items.filter(x=>x.type==='收入').reduce((s,x)=>s+Number(x.amount),0);
+                    const expense = items.filter(x=>x.type==='支出').reduce((s,x)=>s+Number(x.amount),0);
+                    return `<button class="day finance-day ${d.getMonth()!==state.viewMonth?'other':''} ${ds===state.selectedDate?'selected':''}" onclick="selectDate('${ds}')">
+                      <div style="font-weight:700;font-size:14px">${d.getDate()}</div>
+                      <div class="tiny" style="margin-top:4px">${lunarLabel(ds)}</div>
+                      ${festivalLabel(ds)?`<div class="tiny festival" style="margin-top:4px">${festivalLabel(ds)}</div>`:''}
+                      <div class="tiny" style="margin-top:6px">${income?`<div class="income">收 +¥${income}</div>`:''}${expense?`<div class="expense">支 -¥${expense}</div>`:''}</div>
+                    </button>`
+                  }).join('')}
+                </div>
+              </div>
+              <div class="stats">
+                <div class="stat"><div class="muted">月支出总额</div><div class="v" style="color:#dc2626">¥${monthExpense}</div></div>
+                <div class="stat"><div class="muted">月收入总额</div><div class="v" style="color:#2563eb">¥${monthIncome}</div></div>
+                <div class="stat"><div class="muted">月结余</div><div class="v">¥${monthIncome-monthExpense}</div></div>
+              </div>
+              <div class="card">
+                <h3>所选日期账单</h3>
+                <div class="list">
+                  ${dayFinance.length ? dayFinance.map(i=>`
+                    <div class="todo"><div><div style="font-weight:700">${i.note}</div><div class="tiny muted" style="margin-top:4px">${i.type} · ${i.category} · ${i.date}</div></div>
+                    <div style="font-size:20px;font-weight:800;color:${i.type==='收入'?'#2563eb':'#dc2626'}">${i.type==='收入'?'+':'-'}¥${i.amount}</div></div>
+                  `).join('') : `<div class="muted">该日期暂无账单。</div>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function renderWidget(){
+      const habit = state.data.habits.find(h=>h.id===state.widgetHabitId) || state.data.habits[0];
+      const {dayTodos} = pageData();
+      return `
+        <div class="page ${state.currentPage==='widget'?'active':''}">
+          <div class="card">
+            <h3>桌面小组件预览</h3>
+            <div class="muted">可添加到手机桌面的 PWA 预览。这里展示的是更接近真机桌面的卡片样式，不是系统级原生 Widget。</div>
+          </div>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:16px">
+            <div class="card">
+              <div class="row space"><h3 style="margin:0">热力图打卡小组件</h3>
+                <select onchange="state.widgetHabitId=Number(this.value);render()">${state.data.habits.map(h=>`<option value="${h.id}" ${h.id===state.widgetHabitId?'selected':''}>${h.name}</option>`).join('')}</select>
+              </div>
+              <div class="widget-preview">
+                <div class="row space" style="margin-bottom:12px">
+                  <div><div class="sub" style="letter-spacing:.18em;text-transform:uppercase">Habit Widget</div><div style="font-weight:800">${habit.name}</div><div class="tiny muted">${state.viewYear}年${state.viewMonth+1}月</div></div>
+                  <div class="badge">${habit.durationLabel}</div>
+                </div>
+                <div class="heat-wrap" style="margin-bottom:6px">${['日','一','二','三','四','五','六'].map(d=>`<div class="wk">${d}</div>`).join('')}</div>
+                <div class="heat-wrap">
+                  ${Array.from({length:new Date(state.viewYear,state.viewMonth,1).getDay()},()=>`<div class="heat" style="visibility:hidden"></div>`).join('')}
+                  ${getMonthDays(state.viewYear,state.viewMonth).map(d=>{
+                    const ds=formatDate(d); const active=habit.records.includes(ds);
+                    return `<div class="heat ${active?'active':''}" style="${active?`background:${habit.color};border-color:${habit.color}`:''}">
+                      <span>${d.getDate()}</span>${active?`<span class="dur">${habit.durationLabel}</span>`:''}
+                    </div>`
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>待办速览小组件</h3>
+              <div class="widget-preview">
+                <div class="row space" style="margin-bottom:12px">
+                  <div><div class="sub" style="letter-spacing:.18em;text-transform:uppercase">To-do Widget</div><div style="font-weight:800">今日待办</div><div class="tiny muted">${state.selectedDate}</div></div>
+                  <div class="badge">未完成 ${dayTodos.filter(x=>!x.done).length}</div>
+                </div>
+                ${dayTodos.slice(0,4).map(t=>`
+                  <div class="widget-item">
+                    <div class="datebox"><div class="tiny muted">${shortWeekday(t.date)}</div><div style="font-weight:800">${String(new Date(t.date+'T00:00:00').getDate()).padStart(2,'0')}</div></div>
+                    <div style="flex:1"><div style="font-size:14px;line-height:1.5">${t.title}</div><div class="tiny muted" style="margin-top:4px">${t.category}</div></div>
+                    <div style="width:10px;height:10px;border-radius:999px;margin-top:6px;background:${t.done?'#10b981':'#f59e0b'}"></div>
+                  </div>
+                `).join('') || `<div class="muted">当前日期没有待办。</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function renderTabs(){
+      const tabs = [
+        ['home','首页'],['habit','打卡'],['diary','日记'],['anniversary','纪念日'],['widget','组件'],['finance','记账']
+      ];
+      return `<div class="tabs">${tabs.map(([k,l])=>`<button class="tab ${state.currentPage===k?'active':''}" onclick="setPage('${k}')">${l}</button>`).join('')}</div>`;
+    }
+    function selectDate(ds){ state.selectedDate = ds; render(); }
+    function changeMonth(offset){
+      const d = new Date(state.viewYear, state.viewMonth + offset, 1);
+      state.viewYear = d.getFullYear(); state.viewMonth = d.getMonth(); render();
+    }
+    function setDiaryPanel(panel){ state.diaryPanel = panel; render(); }
+    async function installPwa(){
+      if(!state.installPrompt) return;
+      state.installPrompt.prompt();
+      await state.installPrompt.userChoice;
+      state.installPrompt = null;
+      render();
+    }
+    window.setPage = setPage;
+    window.selectDate = selectDate;
+    window.changeMonth = changeMonth;
+    window.addTodo = addTodo;
+    window.toggleTodo = toggleTodo;
+    window.addFinance = addFinance;
+    window.addQuickDiary = addQuickDiary;
+    window.addDiary = addDiary;
+    window.addCapsule = addCapsule;
+    window.addAnniversary = addAnniversary;
+    window.toggleHabit = toggleHabit;
+    window.setHabitColor = setHabitColor;
+    window.upsertSleep = upsertSleep;
+    window.setDiaryPanel = setDiaryPanel;
+    window.installPwa = installPwa;
+    window.getCurrentTimeString = getCurrentTimeString;
+
+    function render(){
+      const app = document.getElementById('app');
+      app.innerHTML = renderInstallBar()+renderHeader()+renderHome()+renderHabit()+renderDiary()+renderAnniversary()+renderWidget()+renderFinance()+renderTabs();
+    }
+    window.addEventListener('beforeinstallprompt', (e)=>{
+      e.preventDefault();
+      state.installPrompt = e;
+      render();
+    });
+    window.addEventListener('appinstalled', ()=>{ state.installPrompt = null; render(); });
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    }
+    render();
+  </script>
+</body>
+</html>
